@@ -1,0 +1,183 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model citas {
+  id                Int                 @id @default(autoincrement())
+  cliente_id        Int
+  servicio_id       Int
+  especialista_id   Int?
+  fecha             DateTime            @db.Date
+  hora              DateTime            @db.Time(6)
+  estado            String?             @default("PROGRAMADA") @db.VarChar(30)
+  observaciones     String?
+  created_at        DateTime?           @default(now()) @db.Timestamp(6)
+  clientes          clientes            @relation(fields: [cliente_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  usuarios          usuarios?           @relation(fields: [especialista_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  servicios         servicios           @relation(fields: [servicio_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  historial_clinico historial_clinico[]
+}
+
+model clientes {
+  id                Int                 @id @default(autoincrement())
+  usuario_id        Int?                @unique
+  nombres           String              @db.VarChar(100)
+  apellidos         String              @db.VarChar(100)
+  telefono          String?             @db.VarChar(20)
+  email             String?             @db.VarChar(120)
+  fecha_nacimiento  DateTime?           @db.Date
+  sexo              String?             @db.VarChar(10)
+  afiliado          Boolean?            @default(false)
+  fecha_afiliacion  DateTime?           @db.Date
+  created_at        DateTime?           @default(now()) @db.Timestamp(6)
+  citas             citas[]
+  usuarios          usuarios?           @relation(fields: [usuario_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  historial_clinico historial_clinico[]
+  ventas            ventas[]
+}
+
+model facturas {
+  id             Int       @id @default(autoincrement())
+  venta_id       Int
+  numero_factura String?   @unique @db.VarChar(50)
+  subtotal       Decimal?  @db.Decimal(10, 2)
+  impuesto       Decimal?  @db.Decimal(10, 2)
+  total          Decimal?  @db.Decimal(10, 2)
+  fecha          DateTime? @default(now()) @db.Timestamp(6)
+  ventas         ventas    @relation(fields: [venta_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model historial_clinico {
+  id                   Int       @id @default(autoincrement())
+  cliente_id           Int
+  cita_id              Int?
+  fecha                DateTime  @db.Date
+  tipo_piel            String?   @db.VarChar(50)
+  alergias             String?
+  diagnostico          String?
+  tratamiento_aplicado String?
+  recomendaciones      String?
+  especialista_id      Int
+  created_at           DateTime? @default(now()) @db.Timestamp(6)
+  citas                citas?    @relation(fields: [cita_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  clientes             clientes  @relation(fields: [cliente_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  usuarios             usuarios  @relation(fields: [especialista_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model inventario {
+  id           Int       @id @default(autoincrement())
+  producto_id  Int
+  stock        Int
+  stock_minimo Int?      @default(0)
+  productos    productos @relation(fields: [producto_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model producto_imagenes {
+  id           Int       @id @default(autoincrement())
+  producto_id  Int
+  imagen_url   String
+  es_principal Boolean?  @default(false)
+  orden        Int?      @default(1)
+  created_at   DateTime? @default(now()) @db.Timestamp(6)
+  productos    productos @relation(fields: [producto_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([producto_id, es_principal], map: "idx_producto_imagen_principal")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model productos {
+  id                Int                 @id @default(autoincrement())
+  nombre            String              @db.VarChar(150)
+  tipo              String?             @db.VarChar(50)
+  descripcion       String?
+  precio            Decimal?            @db.Decimal(10, 2)
+  requiere_receta   Boolean?            @default(false)
+  activo            Boolean?            @default(true)
+  created_at        DateTime?           @default(now()) @db.Timestamp(6)
+  inventario        inventario[]
+  producto_imagenes producto_imagenes[]
+  venta_detalle     venta_detalle[]
+}
+
+model promociones {
+  id           Int       @id @default(autoincrement())
+  titulo       String?   @db.VarChar(150)
+  descripcion  String?
+  descuento    Decimal?  @db.Decimal(5, 2)
+  fecha_inicio DateTime? @db.Date
+  fecha_fin    DateTime? @db.Date
+  activa       Boolean?  @default(true)
+}
+
+model roles {
+  id          Int        @id @default(autoincrement())
+  nombre      String     @unique @db.VarChar(50)
+  descripcion String?
+  usuarios    usuarios[]
+}
+
+model servicio_imagenes {
+  id           Int       @id @default(autoincrement())
+  servicio_id  Int
+  imagen_url   String
+  es_principal Boolean?  @default(false)
+  orden        Int?      @default(1)
+  created_at   DateTime? @default(now()) @db.Timestamp(6)
+  servicios    servicios @relation(fields: [servicio_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([servicio_id, es_principal], map: "idx_servicio_imagen_principal")
+}
+
+model servicios {
+  id                Int                 @id @default(autoincrement())
+  nombre            String              @db.VarChar(150)
+  descripcion       String?
+  duracion_minutos  Int?
+  precio            Decimal?            @db.Decimal(10, 2)
+  activo            Boolean?            @default(true)
+  citas             citas[]
+  servicio_imagenes servicio_imagenes[]
+}
+
+model usuarios {
+  id                Int                 @id @default(autoincrement())
+  nombre            String              @db.VarChar(100)
+  email             String              @unique @db.VarChar(120)
+  password          String              @db.VarChar(255)
+  rol_id            Int
+  estado            Boolean?            @default(true)
+  created_at        DateTime?           @default(now()) @db.Timestamp(6)
+  citas             citas[]
+  clientes          clientes?
+  historial_clinico historial_clinico[]
+  roles             roles               @relation(fields: [rol_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ventas            ventas[]
+}
+
+model venta_detalle {
+  id              Int       @id @default(autoincrement())
+  venta_id        Int
+  producto_id     Int
+  cantidad        Int
+  precio_unitario Decimal?  @db.Decimal(10, 2)
+  subtotal        Decimal?  @db.Decimal(10, 2)
+  productos       productos @relation(fields: [producto_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ventas          ventas    @relation(fields: [venta_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model ventas {
+  id            Int             @id @default(autoincrement())
+  cliente_id    Int?
+  usuario_id    Int
+  fecha         DateTime?       @default(now()) @db.Timestamp(6)
+  total         Decimal?        @db.Decimal(10, 2)
+  facturas      facturas[]
+  venta_detalle venta_detalle[]
+  clientes      clientes?       @relation(fields: [cliente_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  usuarios      usuarios        @relation(fields: [usuario_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
